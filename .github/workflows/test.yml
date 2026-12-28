@@ -1,0 +1,20 @@
+name: Baglanti testi
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Instagram
+        env:
+          TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          ID: ${{ secrets.INSTAGRAM_ID }}
+        run: |
+          curl -s -H "Authorization: Bearer $TOKEN" "https://graph.facebook.com/v26.0/$ID?fields=username" | jq .
+      - name: Azure
+        if: always()
+        env:
+          KEY: ${{ secrets.AZURE_KEY }}
+          REGION: ${{ secrets.AZURE_REGION }}
+        run: |
+          R=${REGION// /}
+          curl -s -o /dev/null -w "Azure sonucu: %{http_code}\n" -H "Ocp-Apim-Subscription-Key: $KEY" "https://${R,,}.tts.speech.microsoft.com/cognitiveservices/voices/list"
