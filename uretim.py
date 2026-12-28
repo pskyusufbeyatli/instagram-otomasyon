@@ -41,7 +41,8 @@ def issues():
     return [i for i in github("issues?state=all&per_page=100") if i["user"]["login"] == BOT]
 
 KIM = ("Klinik psikolog Yusuf Beyatlı'nın Instagram hesabı için çalışıyorsun. Kitle geniş; konular paylaşılmaya "
-       "değer olsun ve danışan adaylarına da dokunsun. Tanı koydurucu ifade, sonuç vaadi ve vaka örneği kullanma.")
+       "değer olsun ve danışan adaylarına da dokunsun. Tanı koydurucu ifade, sonuç vaadi ve vaka örneği kullanma. 'Bir uzmanla konuş', 'destek al' gibi "
+       "uzmana yönlendiren cümleler yazma.")
 
 if MODE == "konu":
     old = [i["title"].replace("Metin: ", "") for i in issues() if i["title"].startswith("Metin: ")]
@@ -51,6 +52,26 @@ if MODE == "konu":
     github("issues", {"title": f"Konu listesi {dt.date.today()}",
                       "body": "İstediğiniz konuların kutusunu işaretleyin (en fazla 10).\n\n" + answer})
     print("Konu listesi Issues sekmesine eklendi")
+
+elif MODE == "temizle":
+    pattern = re.compile(r"uzman(a|la|dan)\b|psikolo(ğa|gla|ga|gdan)|terapist|destek al", re.I)
+    for i in issues():
+        if not (i["title"].startswith("Metin: ") and i["state"] == "open"):
+            continue
+        body = i["body"].replace("\r\n", "\n")
+        head, mark, tail = body.partition("## Kaynaklar")
+        lines = []
+        for line in head.split("\n"):
+            parts = re.split(r"(?<=[.?!…])\s+", line)
+            kept = [x for x in parts if not pattern.search(x)]
+            if kept or not line:
+                lines.append(" ".join(kept))
+        head = re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
+        script = head.split("## Açıklama")[0].split("## Metin")[-1]
+        count = sum(c.isalpha() for c in script)
+        head = re.sub(r"Harf sayısı: \d+", f"Harf sayısı: {count}", head)
+        github(f"issues/{i['number']}", {"body": head + mark + tail}, "PATCH")
+        print(count, "harf -", i["title"])
 
 else:
     lists = [i for i in issues() if i["title"].startswith("Konu listesi") and i["state"] == "open"]
