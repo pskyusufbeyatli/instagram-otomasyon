@@ -33,13 +33,12 @@ def create(**fields):
     return call(f"{API}/{ID}/media", fields)["id"]
 
 def prepare(topic, kind):
+    print("Hazirlaniyor:", kind, flush=True)
     base = f"icerik/{topic}"
     caption = open(f"{base}/aciklama.txt", encoding="utf-8").read()
     if kind == "video":
-        cid = create(media_type="REELS", upload_type="resumable", caption=caption, cover_url=url(f"{base}/kapak.jpg"))
-        video = open(f"{base}/video.mp4", "rb").read()
-        call(f"https://rupload.facebook.com/ig-api-upload/v26.0/{cid}", video,
-             {"Authorization": "OAuth " + TOKEN, "offset": "0", "file_size": str(len(video))})
+        cid = create(media_type="REELS", video_url=url(f"{base}/video.mp4"),
+                     cover_url=url(f"{base}/kapak.jpg"), caption=caption)
     elif kind == "kaydirmali":
         children = []
         for p in sorted(glob.glob(f"{base}/kaydirmali-*.jpg")):
@@ -71,7 +70,8 @@ for j in jobs:
         continue
     cid = prepare(j["konu"], j["tur"])
     target = now.replace(hour=18, minute=0, second=0, microsecond=0)  # 21:00 Turkiye
-    time.sleep(max(0, (target - dt.datetime.now(dt.timezone.utc)).total_seconds()))
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        time.sleep(max(0, (target - dt.datetime.now(dt.timezone.utc)).total_seconds()))
     call(f"{API}/{ID}/media_publish", {"creation_id": cid})
     with open(done_file, "a") as f:
         f.write(key + "\n")
