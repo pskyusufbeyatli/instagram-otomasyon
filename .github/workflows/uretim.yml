@@ -5,7 +5,7 @@ on:
       adim:
         description: "konu = liste oner, metin = secilenleri yaz"
         type: choice
-        options: [konu, metin]
+        options: [konu, metin, temizle]
 permissions:
   contents: read
   issues: write
