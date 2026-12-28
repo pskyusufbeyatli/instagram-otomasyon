@@ -1,0 +1,26 @@
+name: Video
+on:
+  workflow_dispatch:
+    inputs:
+      adim:
+        description: "video = uret, takvim = paylasim sirasina koy"
+        type: choice
+        options: [video, takvim]
+permissions:
+  contents: write
+  issues: write
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q playwright && playwright install --with-deps chromium
+      - env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AZURE_KEY: ${{ secrets.AZURE_KEY }}
+          AZURE_REGION: ${{ secrets.AZURE_REGION }}
+          GH_TOKEN: ${{ github.token }}
+          ADIM: ${{ inputs.adim }}
+        run: python3 video.py
