@@ -74,20 +74,25 @@ elif MODE == "temizle":
         print(count, "harf -", i["title"])
 
 else:
+    if MODE == "kaynak":
+        todo = {i["title"][len("Metin: "):]: i["number"] for i in issues()
+                if i["title"].startswith("Metin: ") and i["state"] == "open"}
     lists = [i for i in issues() if i["title"].startswith("Konu listesi") and i["state"] == "open"]
-    if not lists:
+    if MODE == "metin" and not lists:
         raise SystemExit("HATA: Acik konu listesi yok. Once 'konu' adimini calistirin.")
-    topics = re.findall(r"- \[[xX]\] (.+)", lists[0]["body"])[:10]
+    topics = list(todo) if MODE == "kaynak" else re.findall(r"- \[[xX]\] (.+)", lists[0]["body"])[:10]
     if not topics:
         raise SystemExit("HATA: Listede isaretli konu yok")
     have = {i["title"] for i in issues()}
     for topic in (t.strip() for t in topics):
-        if f"Metin: {topic}" in have:
+        if MODE == "metin" and f"Metin: {topic}" in have:
             continue
         prompt = (f"{KIM}\nKonu: {topic}\nÖnce web araması yap ve güvenilir kaynak bul. Sonra Türkçe, 'sen' diliyle, "
                   "günlük bir örnekle başlayan bir video metni yaz. Metin 600-750 HARF olsun. Altyazıda renklenecek "
-                  "birkaç anahtar kelimeyi *yıldız* içine al. Kaynak olarak yalnızca aramada gerçekten gördüğün "
-                  "sayfaları bağlantısıyla yaz. Cevabı şu biçimde ver:\n<cikti>\n## Metin\n...\n\n## Açıklama\n"
+                  "birkaç anahtar kelimeyi *yıldız* içine al. Kaynak olarak YALNIZCA akademik (hakemli dergi, PubMed, "
+                  "üniversite) ve kurumsal (WHO, APA, NHS, resmi meslek kuruluşu) kaynak kullan; blog, haber, özel klinik, "
+                  "hastane tanıtım yazısı ve kişisel site YASAK. Yalnızca aramada gerçekten gördüğün sayfaları "
+                  "bağlantısıyla yaz ve metindeki her iddia bu kaynaklara dayansın. Cevabı şu biçimde ver:\n<cikti>\n## Metin\n...\n\n## Açıklama\n"
                   "(Instagram açıklaması, sonunda 'Bu paylaşım bilgilendirme amaçlıdır; tanı veya terapi yerine "
                   "geçmez.' ve etiketler)\n\n## Kaynaklar\n...\n</cikti>")
         for _ in range(3):
@@ -97,8 +102,10 @@ else:
             if 600 <= count <= 750:
                 break
             prompt += f"\nÖnceki deneme {count} harfti; 600-750 aralığında yaz."
-        github("issues", {"title": f"Metin: {topic}",
+        path = f"issues/{todo[topic]}" if MODE == "kaynak" else "issues"
+        github(path, method="PATCH" if MODE == "kaynak" else None, body={"title": f"Metin: {topic}",
                           "body": f"Harf sayısı: {count}\n\n{answer}\n\n---\nKaynakları açıp kontrol edin. Düzeltmek için "
                                   "kalem simgesini kullanın. Onaylıyorsanız alta yalnızca **onay** yazın."})
         print("Metin hazir:", topic)
-    github(f"issues/{lists[0]['number']}", {"state": "closed"}, "PATCH")
+    if MODE == "metin":
+        github(f"issues/{lists[0]['number']}", {"state": "closed"}, "PATCH")
