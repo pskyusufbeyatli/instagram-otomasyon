@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 
 REPO = os.environ["GITHUB_REPOSITORY"]
 MODE = os.environ["ADIM"]
-SES = "tr-TR-AhmetNeural"   # kadin sesi icin: tr-TR-EmelNeural
+SES = "tr-TR-Aydin:MAI-Voice-2.1-Flash"
 
 def http(url, headers, body=None, method=None, raw=False):
     if body is not None and not isinstance(body, bytes):
@@ -151,7 +151,7 @@ def shot(page, path, w, h, body, bg="#f3ede2"):
     page.screenshot(path=str(path), type="jpeg", quality=92)
 
 def produce():
-    todo = [i for i in approved("onay") if not Path(f"icerik/konu-{i['number']}").exists()]
+    todo = [i for i in approved("onay") if not Path(f"icerik/konu-{i['number']}/video.mp4").exists()]
     if not todo:
         raise SystemExit("HATA: 'onay' yazilmis ve henuz videosu uretilmemis metin yok")
     issue = todo[0]
@@ -160,10 +160,13 @@ def produce():
     parts = chunks(section(body, "Metin", "Açıklama"))
     print("Uretiliyor:", topic, len(parts), "sahne", flush=True)
     out = Path(f"icerik/konu-{number}")
-    out.mkdir(parents=True)
+    out.mkdir(parents=True, exist_ok=True)
     work = Path("gecici"); work.mkdir(exist_ok=True)
 
-    data = draw(topic, parts)
+    saved = out / "sahne.json"
+    old = json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else {}
+    reuse = old.get("parts") == parts   # metin ayniysa cizimler yeniden kullanilir (ucretsiz)
+    data = old["data"] if reuse else draw(topic, parts)
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1080, "height": 1920})
@@ -176,7 +179,9 @@ def produce():
             page.evaluate(f"seek({n*3+2.5})"); page.screenshot(path=str(work / f"k{n:02}.png"))
         rows = (len(parts) + 3) // 4
         ffmpeg("-i", str(work / "k%02d.png"), "-vf", f"scale=270:480,tile=4x{rows}", "-frames:v", "1", str(work / "tablo.jpg"))
-        review(parts, data, work / "tablo.jpg")
+        if not reuse:
+            review(parts, data, work / "tablo.jpg")
+        saved.write_text(json.dumps({"parts": parts, "data": data}, ensure_ascii=False), encoding="utf-8")
 
         scenes, list_file = [], []
         for n, (scene, text) in enumerate(zip(data["sahneler"], parts)):
