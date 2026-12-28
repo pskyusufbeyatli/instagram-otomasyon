@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 
 REPO = os.environ["GITHUB_REPOSITORY"]
 MODE = os.environ["ADIM"]
-SES = "tr-TR-Aydin:MAI-Voice-2.1-Flash"
+SES = "tr-TR-Aydin:MAI-Voice-2-Flash"
 
 def http(url, headers, body=None, method=None, raw=False):
     if body is not None and not isinstance(body, bytes):
