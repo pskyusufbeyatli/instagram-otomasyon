@@ -1,0 +1,32 @@
+name: Paylasim
+on:
+  schedule:
+    - cron: "17 17 * * *"
+  workflow_dispatch:
+    inputs:
+      mod:
+        description: "deneme = paylasmadan kontrol et"
+        type: choice
+        options: [deneme, yayinla]
+        default: deneme
+permissions:
+  contents: write
+jobs:
+  paylas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Paylas
+        env:
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          INSTAGRAM_ID: ${{ secrets.INSTAGRAM_ID }}
+          MOD: ${{ inputs.mod }}
+        run: python3 paylas.py
+      - name: Kaydet
+        run: |
+          if [ -f gonderildi.txt ]; then
+            git config user.name "otomasyon"
+            git config user.email "otomasyon@users.noreply.github.com"
+            git add gonderildi.txt
+            git diff --cached --quiet || (git commit -m "Paylasim kaydi" && git push)
+          fi
